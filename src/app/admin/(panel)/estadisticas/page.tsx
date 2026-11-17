@@ -8,7 +8,9 @@ import { createClient } from "@/lib/supabase/server";
 import { requireAdmin } from "@/lib/auth";
 import { daysInMonth, dateKey, monthLabel, todayKey } from "@/lib/datetime";
 import { formatMoney } from "@/lib/utils";
+import { EXPENSE_CATEGORY_LABEL, EXPENSE_METHOD_LABEL } from "@/business/expenses";
 import { getIncome } from "@/queries/admin";
+import { ExpensesPanel, type ExpenseItem } from "./expenses-panel";
 
 export const metadata: Metadata = { title: "Estadísticas" };
 
@@ -71,9 +73,20 @@ async function Stats({ searchParams }: { searchParams: Promise<Params> }) {
   const from = month ? dateKey(year, month, 1) : dateKey(year, 1, 1);
   const to = month ? dateKey(year, month, daysInMonth(year, month)) : dateKey(year, 12, 31);
   const supabase = await createClient();
-  const [buffetSum, buffetTop] = await Promise.all([
+  let expensesQuery = supabase
+    .from("expenses")
+    .select("id, spent_on, category, description, amount, method")
+    .eq("is_voided", false)
+    .gte("spent_on", from)
+    .lte("spent_on", to)
+    .order("spent_on", { ascending: false })
+    .order("created_at", { ascending: false })
+    .limit(1000);
+  if (method) expensesQuery = expensesQuery.eq("method", method);
+  const [buffetSum, buffetTop, expensesRes] = await Promise.all([
     supabase.rpc("buffet_summary", { p_from: from, p_to: to }),
     supabase.rpc("buffet_top_products", { p_from: from, p_to: to }),
+    expensesQuery,
   ]);
   const nextDay = new Date(`${to}T00:00:00-03:00`);
   nextDay.setDate(nextDay.getDate() + 1);
@@ -101,7 +114,21 @@ async function Stats({ searchParams }: { searchParams: Promise<Params> }) {
   const buffet = buffetSum.data?.[0];
   const topProducts = (buffetTop.data ?? []).slice(0, 5);
 
+  const expenseItems: ExpenseItem[] = (expensesRes.data ?? []).map((x) => ({
+    id: x.id, spentOn: x.spent_on, category: x.category, description: x.description ?? "", amount: Number(x.amount), method: x.method,
+  }));
+  const expensesTotal = expenseItems.reduce((t, x) => t + x.amount, 0);
+  const expByCategory = new Map<string, number>();
+  const expByMethod = new Map<string, number>();
+  for (const x of expenseItems) {
+    expByCategory.set(EXPENSE_CATEGORY_LABEL[x.category] ?? x.category, (expByCategory.get(EXPENSE_CATEGORY_LABEL[x.category] ?? x.category) ?? 0) + x.amount);
+    expByMethod.set(EXPENSE_METHOD_LABEL[x.method] ?? x.method, (expByMethod.get(EXPENSE_METHOD_LABEL[x.method] ?? x.method) ?? 0) + x.amount);
+  }
+  const today = todayKey();
+  const expenseDefaultDate = today < from ? from : today > to ? to : today;
+
   const total = bars.reduce((s, b) => s + b.value, 0);
+  const grossIncome = total + Number(buffet?.total ?? 0) + tAgg.total;
   const count = bars.reduce((s, b) => s + b.count, 0);
   const periods = bars.filter((b) => b.value > 0).length;
   const years = Array.from(new Set([year, currentYear, currentYear - 1, currentYear - 2])).sort((a, b) => b - a);
@@ -158,6 +185,29 @@ async function Stats({ searchParams }: { searchParams: Promise<Params> }) {
             <Breakdown title="Por medio de pago" rows={top(tAgg.byMethod).map(([k, v]) => [METHOD_LABEL[k] ?? k, v] as [string, number])} total={tAgg.total} />
           </div>
         )}
+      </section>
+
+      <section className="rounded-2xl border border-border bg-surface p-4">
+        <h2 className="font-[family-name:var(--font-display)] text-lg font-bold uppercase">Salidas · {month ? monthLabel(year, month) : year}</h2>
+        <p className="mt-1 text-2xl font-bold">
+          {formatMoney(expensesTotal)} <span className="text-sm font-normal text-muted">· {expenseItems.length} {expenseItems.length === 1 ? "salida" : "salidas"} (proveedores, publicidad, sueldos, etc.)</span>
+        </p>
+        {!method ? (
+          <dl className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <Tile label="Ingresos (canchas + buffet + entrenamientos)" value={formatMoney(grossIncome)} />
+            <Tile label="Salidas" value={formatMoney(expensesTotal)} />
+            <Tile label="Resultado del período" value={formatMoney(grossIncome - expensesTotal)} />
+          </dl>
+        ) : (
+          <p className="mt-2 text-sm text-muted">Con un medio de pago elegido se muestran solo las salidas de ese medio. Elegí «Todos los medios» para ver el resultado del período (ingresos menos salidas).</p>
+        )}
+        {expenseItems.length > 0 && (
+          <div className="mt-4 grid gap-5 sm:grid-cols-2">
+            <Breakdown title="Por categoría" rows={top(expByCategory)} total={expensesTotal} />
+            <Breakdown title="Por medio de pago" rows={top(expByMethod)} total={expensesTotal} />
+          </div>
+        )}
+        <ExpensesPanel items={expenseItems} defaultDate={expenseDefaultDate} />
       </section>
 
       {count === 0 ? (

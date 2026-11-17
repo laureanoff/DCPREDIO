@@ -76,7 +76,7 @@ async function Inbox() {
                   startTime: formatTime(b.start_at),
                   endTime: formatTime(b.end_at),
                   players: b.players || venue.maxPlayers,
-                }),
+                }, venue.confirmationTemplate),
               );
               return (
                 <li key={b.id} className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-surface px-4 py-3">

@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { BENEFIT_ICONS, BILLING_LABEL, BILLING_ORDER, type Billing } from "@/lib/training";
+import { BENEFIT_ICONS, BILLING_LABEL, BILLING_ORDER, WEEKDAYS as WEEKDAY_NAMES, type Billing } from "@/lib/training";
 import { createClient } from "@/lib/supabase/browser";
 import { CoachPhoto, type CoachPhotoData } from "@/components/public/CoachPhoto";
 import { removeCoachPhoto, saveCoachPhoto, saveCoach, savePageContent, addActivity, addPack, deleteActivity, deletePack, updateActivity, updatePack } from "./training-actions";
@@ -121,7 +121,7 @@ function ActivityItem({ a }: { a: ActivityRow }) {
 export type ProposalRow = { title: string; subtitle: string; text: string; tags: string };
 export type BenefitRow = { icon: string; title: string; text: string };
 export type StatRow = { value: string; suffix: string; label: string };
-export type ContentRow = { stats: StatRow[]; benefitsTitle: string; benefits: BenefitRow[]; tagline: string; text: string; proposalsTitle: string; proposals: ProposalRow[]; showPrices: boolean; showSchedule: boolean };
+export type ContentRow = { stats: StatRow[]; benefitsTitle: string; benefits: BenefitRow[]; tagline: string; text: string; proposalsTitle: string; proposals: ProposalRow[]; showPrices: boolean; showSchedule: boolean; availableDays: number[] };
 
 /** Textos de la página pública: lema, presentación, propuestas por edad y qué se muestra (precios, horarios). */
 export function ContentEditor({ content }: { content: ContentRow }) {
@@ -146,7 +146,7 @@ export function ContentEditor({ content }: { content: ContentRow }) {
   const toInput = () => ({
     benefitsTitle: c.benefitsTitle, benefits: c.benefits,
     stats: c.stats.map((s) => ({ value: Number(s.value.replace(",", ".")) || 0, suffix: s.suffix, label: s.label })),
-    tagline: c.tagline, text: c.text, proposalsTitle: c.proposalsTitle, showPrices: c.showPrices, showSchedule: c.showSchedule,
+    tagline: c.tagline, text: c.text, proposalsTitle: c.proposalsTitle, showPrices: c.showPrices, showSchedule: c.showSchedule, availableDays: c.availableDays,
     proposals: c.proposals.map((p) => ({ title: p.title, subtitle: p.subtitle, text: p.text, tags: p.tags.split(",").map((t) => t.trim()).filter(Boolean) })),
   });
   return (
@@ -228,6 +228,20 @@ export function ContentEditor({ content }: { content: ContentRow }) {
         <label className="flex items-start gap-2"><input type="checkbox" className="mt-0.5 h-5 w-5 accent-[var(--lime)]" checked={c.showPrices} onChange={(e) => setC({ ...c, showPrices: e.target.checked })} /> <span><strong>Mostrar precios</strong> en las opciones y en la inscripción. Apagado: no se ve ningún precio y se los pasás a cada persona al confirmar.</span></label>
         <label className="flex items-start gap-2"><input type="checkbox" className="mt-0.5 h-5 w-5 accent-[var(--lime)]" checked={c.showSchedule} onChange={(e) => setC({ ...c, showSchedule: e.target.checked })} /> <span><strong>Mostrar días y horarios</strong> (sección «Cuándo entrenamos», con lo cargado en «Días y horarios»). Apagado: solo los ves vos acá.</span></label>
       </div>
+
+      <h4 className="mb-1 mt-5 text-sm font-semibold uppercase tracking-wide text-muted">Días que se pueden elegir en la inscripción</h4>
+      <p className="mb-2 text-sm text-muted">Tocá un día para sacarlo u ofrecerlo de nuevo en el formulario («¿Qué días te quedan cómodos?»). Las inscripciones ya recibidas no cambian.</p>
+      <div className="flex flex-wrap gap-2" role="group" aria-label="Días disponibles en la inscripción">
+        {WEEKDAY_NAMES.map((name, i) => {
+          const on = c.availableDays.includes(i);
+          return (
+            <button key={name} type="button" aria-pressed={on} onClick={() => setC((s) => ({ ...s, availableDays: on ? s.availableDays.filter((x) => x !== i) : [...s.availableDays, i].sort((a, b) => a - b) }))} className={`h-10 min-w-24 rounded-xl border px-3 text-sm font-semibold transition ${on ? "border-lime bg-lime text-black" : "border-border text-muted line-through hover:border-lime"}`}>
+              {name}
+            </button>
+          );
+        })}
+      </div>
+      {c.availableDays.length === 0 && <p role="alert" className="mt-2 text-sm text-danger">Dejá al menos un día disponible.</p>}
 
       <div className="mt-4 flex flex-wrap items-center gap-3">
         <button type="button" disabled={pending} onClick={() => run(() => savePageContent(toInput()))} className="h-10 rounded-xl bg-lime px-4 text-sm font-semibold text-black disabled:opacity-50">Guardar textos</button>

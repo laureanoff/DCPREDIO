@@ -4,6 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 export const DATASETS = {
   reservas: { table: "bookings", order: "created_at", label: "Reservas" },
   pagos: { table: "payments", order: "created_at", label: "Pagos (incluye anulados)" },
+  salidas: { table: "expenses", order: "created_at", label: "Salidas de dinero (incluye anuladas)" },
   avisos: { table: "notification_logs", order: "created_at", label: "Avisos enviados y fallidos" },
   configuracion: { table: "venue_settings", order: "id", label: "Configuración del predio" },
   horarios: { table: "operating_hours", order: "weekday", label: "Horarios de atención" },

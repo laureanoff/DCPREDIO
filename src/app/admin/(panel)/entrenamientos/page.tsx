@@ -15,7 +15,7 @@ import { loadDueRows, todayAR } from "@/queries/training-dues";
 import { Agenda, type DayStudent, type SessionRow } from "./agenda";
 import { CoachEditor, TrainingManager, type ActivityRow, type ContentRow } from "./training-manager";
 import type { Billing } from "@/lib/training";
-import { parseBenefits, parseProposals, parseStats } from "@/queries/trainings";
+import { parseAvailableDays, parseBenefits, parseProposals, parseStats } from "@/queries/trainings";
 
 export const metadata: Metadata = { title: "Entrenamientos" };
 
@@ -101,7 +101,7 @@ async function Content({ searchParams }: { searchParams: Promise<{ estado?: stri
     isAdmin ? supabase.from("training_activities").select("id, name, description, location, is_active").order("sort_order").order("created_at") : Promise.resolve({ data: [] }),
     isAdmin ? supabase.from("training_packs").select("id, activity_id, name, description, days_per_week, is_active").order("sort_order").order("days_per_week") : Promise.resolve({ data: [] }),
     isAdmin ? supabase.from("training_pack_prices").select("pack_id, billing, price") : Promise.resolve({ data: [] }),
-    isAdmin ? supabase.from("training_settings").select("coach_name, coach_title, coach_bio, coach_story, show_coach, coach_photo_url, coach_photo_zoom, coach_photo_x, coach_photo_y, hero_tagline, hero_text, proposals_title, proposals, show_prices, show_schedule, benefits_title, benefits, stats").maybeSingle() : Promise.resolve({ data: null }),
+    isAdmin ? supabase.from("training_settings").select("coach_name, coach_title, coach_bio, coach_story, show_coach, coach_photo_url, coach_photo_zoom, coach_photo_x, coach_photo_y, hero_tagline, hero_text, proposals_title, proposals, show_prices, show_schedule, benefits_title, benefits, stats, available_days").maybeSingle() : Promise.resolve({ data: null }),
     supabase.from("training_enrollments").select("activity_name, status, preferred_days, training_students(full_name)").eq("status", "active"),
     isAdmin ? supabase.from("gallery_items").select("id, kind, url, poster_url, title, is_active").eq("placement", "trainings").order("sort_order").order("created_at") : Promise.resolve({ data: [] }),
     isAdmin ? supabase.from("training_testimonials").select("id, author, detail, body, rating, is_active, placement, source").order("sort_order").order("created_at", { ascending: false }) : Promise.resolve({ data: [] }),
@@ -150,6 +150,7 @@ async function Content({ searchParams }: { searchParams: Promise<{ estado?: stri
     tagline: coachRes.data?.hero_tagline ?? "", text: coachRes.data?.hero_text ?? "", proposalsTitle: coachRes.data?.proposals_title ?? "",
     proposals: parseProposals(coachRes.data?.proposals).map((p) => ({ ...p, tags: p.tags.join(", ") })),
     showPrices: coachRes.data?.show_prices ?? false, showSchedule: coachRes.data?.show_schedule ?? false,
+    availableDays: parseAvailableDays(coachRes.data?.available_days),
   };
 
   return (

@@ -35,7 +35,7 @@ async function Detail({ params }: { params: Promise<{ id: string }> }) {
       startTime: formatTime(b.start_at),
       endTime: formatTime(b.end_at),
       players: b.players || venue.maxPlayers,
-    }),
+    }, venue.confirmationTemplate),
   );
 
   return (

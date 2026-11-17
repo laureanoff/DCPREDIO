@@ -21,7 +21,7 @@ export const metadata: Metadata = {
 
 async function Catalog() {
   const [catalog, content] = await Promise.all([getTrainingCatalog(), getPageContent()]);
-  return <TrainingForm catalog={catalog} showPrices={content.showPrices} />;
+  return <TrainingForm catalog={catalog} showPrices={content.showPrices} availableDays={content.availableDays} />;
 }
 
 async function StatsBand() {

@@ -183,6 +183,36 @@ export type Database = {
           { foreignKeyName: "buffet_sale_items_sale_id_fkey"; columns: ["sale_id"]; isOneToOne: false; referencedRelation: "buffet_sales"; referencedColumns: ["id"] },
         ];
       };
+      expenses: {
+        Row: {
+          amount: number;
+          category: string;
+          created_at: string;
+          created_by: string | null;
+          description: string | null;
+          id: string;
+          is_voided: boolean;
+          method: Database["public"]["Enums"]["payment_method"];
+          spent_on: string;
+          voided_at: string | null;
+          voided_by: string | null;
+        };
+        Insert: {
+          amount: number;
+          category: string;
+          created_at?: string;
+          created_by?: string | null;
+          description?: string | null;
+          id?: string;
+          is_voided?: boolean;
+          method: Database["public"]["Enums"]["payment_method"];
+          spent_on: string;
+          voided_at?: string | null;
+          voided_by?: string | null;
+        };
+        Update: { is_voided?: boolean; voided_at?: string | null; voided_by?: string | null };
+        Relationships: [];
+      };
       training_activities: {
         Row: { created_at: string; description: string | null; id: string; is_active: boolean; location: string | null; name: string; sort_order: number };
         Insert: { created_at?: string; description?: string | null; id?: string; is_active?: boolean; location?: string | null; name: string; sort_order?: number };
@@ -232,9 +262,9 @@ export type Database = {
         Relationships: [];
       };
       training_settings: {
-        Row: { stats: Json; benefits: Json; benefits_title: string; hero_tagline: string; hero_text: string; proposals: Json; proposals_title: string; show_prices: boolean; show_schedule: boolean; coach_photo_path: string | null; coach_photo_url: string | null; coach_photo_x: number; coach_photo_y: number; coach_photo_zoom: number; coach_story: string; coach_bio: string; coach_name: string; coach_title: string; id: boolean; show_coach: boolean; updated_at: string };
-        Insert: { stats?: Json; benefits?: Json; benefits_title?: string; hero_tagline?: string; hero_text?: string; proposals?: Json; proposals_title?: string; show_prices?: boolean; show_schedule?: boolean; coach_photo_path?: string | null; coach_photo_url?: string | null; coach_photo_x?: number; coach_photo_y?: number; coach_photo_zoom?: number; coach_story?: string; coach_bio?: string; coach_name?: string; coach_title?: string; id?: boolean; show_coach?: boolean; updated_at?: string };
-        Update: { stats?: Json; benefits?: Json; benefits_title?: string; hero_tagline?: string; hero_text?: string; proposals?: Json; proposals_title?: string; show_prices?: boolean; show_schedule?: boolean; coach_photo_path?: string | null; coach_photo_url?: string | null; coach_photo_x?: number; coach_photo_y?: number; coach_photo_zoom?: number; coach_story?: string; coach_bio?: string; coach_name?: string; coach_title?: string; show_coach?: boolean; updated_at?: string };
+        Row: { available_days: number[]; stats: Json; benefits: Json; benefits_title: string; hero_tagline: string; hero_text: string; proposals: Json; proposals_title: string; show_prices: boolean; show_schedule: boolean; coach_photo_path: string | null; coach_photo_url: string | null; coach_photo_x: number; coach_photo_y: number; coach_photo_zoom: number; coach_story: string; coach_bio: string; coach_name: string; coach_title: string; id: boolean; show_coach: boolean; updated_at: string };
+        Insert: { available_days?: number[]; stats?: Json; benefits?: Json; benefits_title?: string; hero_tagline?: string; hero_text?: string; proposals?: Json; proposals_title?: string; show_prices?: boolean; show_schedule?: boolean; coach_photo_path?: string | null; coach_photo_url?: string | null; coach_photo_x?: number; coach_photo_y?: number; coach_photo_zoom?: number; coach_story?: string; coach_bio?: string; coach_name?: string; coach_title?: string; id?: boolean; show_coach?: boolean; updated_at?: string };
+        Update: { available_days?: number[]; stats?: Json; benefits?: Json; benefits_title?: string; hero_tagline?: string; hero_text?: string; proposals?: Json; proposals_title?: string; show_prices?: boolean; show_schedule?: boolean; coach_photo_path?: string | null; coach_photo_url?: string | null; coach_photo_x?: number; coach_photo_y?: number; coach_photo_zoom?: number; coach_story?: string; coach_bio?: string; coach_name?: string; coach_title?: string; show_coach?: boolean; updated_at?: string };
         Relationships: [];
       };
       training_enrollments: {
@@ -448,6 +478,7 @@ export type Database = {
           contact_email: string | null;
           instagram_url: string | null;
           contact_phone: string | null;
+          confirmation_message: string | null;
           contact_whatsapp: string | null;
           currency: string;
           id: number;
@@ -475,6 +506,7 @@ export type Database = {
           contact_email?: string | null;
           instagram_url?: string | null;
           contact_phone?: string | null;
+          confirmation_message?: string | null;
           contact_whatsapp?: string | null;
           currency?: string;
           id?: number;
@@ -502,6 +534,7 @@ export type Database = {
           contact_email?: string | null;
           instagram_url?: string | null;
           contact_phone?: string | null;
+          confirmation_message?: string | null;
           contact_whatsapp?: string | null;
           currency?: string;
           id?: number;

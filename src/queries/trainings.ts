@@ -71,7 +71,16 @@ export async function getTrainingSessions(): Promise<PublicSession[]> {
 export type Proposal = { title: string; subtitle: string; text: string; tags: string[] };
 export type Benefit = { icon: string; title: string; text: string };
 export type Stat = { value: number; suffix: string; label: string };
-export type PageContent = { stats: Stat[]; benefitsTitle: string; benefits: Benefit[]; tagline: string; text: string; proposalsTitle: string; proposals: Proposal[]; showPrices: boolean; showSchedule: boolean };
+export type PageContent = { stats: Stat[]; benefitsTitle: string; benefits: Benefit[]; tagline: string; text: string; proposalsTitle: string; proposals: Proposal[]; showPrices: boolean; showSchedule: boolean; availableDays: number[] };
+
+export const ALL_DAYS = [0, 1, 2, 3, 4, 5, 6];
+
+/** Días elegibles en la inscripción (0 = lunes … 6 = domingo). Si lo guardado no sirve, se ofrecen todos. */
+export function parseAvailableDays(raw: unknown): number[] {
+  if (!Array.isArray(raw)) return ALL_DAYS;
+  const days = [...new Set(raw.filter((d): d is number => Number.isInteger(d) && d >= 0 && d <= 6))].sort((a, b) => a - b);
+  return days.length > 0 ? days : ALL_DAYS;
+}
 
 export const DEFAULT_CONTENT: PageContent = {
   stats: [],
@@ -83,6 +92,7 @@ export const DEFAULT_CONTENT: PageContent = {
   proposals: [],
   showPrices: false,
   showSchedule: false,
+  availableDays: ALL_DAYS,
 };
 
 /** Convierte lo guardado (jsonb) en propuestas válidas, descartando lo que no tenga título. */
@@ -126,9 +136,9 @@ export async function getPageContent(): Promise<PageContent> {
   cacheLife("minutes");
   cacheTag("trainings");
 
-  const { data, error } = await createAnonClient().from("training_settings").select("hero_tagline, hero_text, proposals_title, proposals, show_prices, show_schedule, benefits_title, benefits, stats").maybeSingle();
+  const { data, error } = await createAnonClient().from("training_settings").select("hero_tagline, hero_text, proposals_title, proposals, show_prices, show_schedule, benefits_title, benefits, stats, available_days").maybeSingle();
   if (error || !data) return DEFAULT_CONTENT;
-  return { stats: parseStats(data.stats), benefitsTitle: data.benefits_title, benefits: parseBenefits(data.benefits), tagline: data.hero_tagline, text: data.hero_text, proposalsTitle: data.proposals_title, proposals: parseProposals(data.proposals), showPrices: data.show_prices, showSchedule: data.show_schedule };
+  return { stats: parseStats(data.stats), benefitsTitle: data.benefits_title, benefits: parseBenefits(data.benefits), tagline: data.hero_tagline, text: data.hero_text, proposalsTitle: data.proposals_title, proposals: parseProposals(data.proposals), showPrices: data.show_prices, showSchedule: data.show_schedule, availableDays: parseAvailableDays(data.available_days) };
 }
 
 export type Testimonial = { id: string; author: string; detail: string | null; body: string; rating: number };

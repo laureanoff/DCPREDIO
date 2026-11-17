@@ -4,7 +4,8 @@ import type { Metadata } from "next";
 import { connection } from "next/server";
 import { requireAdmin } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
-import { getVenueSettingsForm } from "@/queries/admin";
+import { getConfirmationTemplate, getVenueSettingsForm } from "@/queries/admin";
+import { ConfirmationMessageEditor } from "./confirmation-message-editor";
 import { CourtsManager } from "./courts-manager";
 import { SettingsForm } from "./settings-form";
 
@@ -14,8 +15,9 @@ async function Settings() {
   await connection();
   await requireAdmin();
   const supabase = await createClient();
-  const [settings, courts] = await Promise.all([
+  const [settings, template, courts] = await Promise.all([
     getVenueSettingsForm(),
+    getConfirmationTemplate(),
     supabase.from("courts").select("id, name, is_active").order("sort_order").order("created_at"),
   ]);
   return (
@@ -25,6 +27,7 @@ async function Settings() {
         <p className="text-sm text-muted">Lo que cambies acá se refleja en la web pública al guardar.</p>
       </div>
       <CourtsManager courts={(courts.data ?? []).map((c) => ({ id: c.id, name: c.name, isActive: c.is_active }))} />
+      <ConfirmationMessageEditor initial={template} />
       <SettingsForm initial={settings} />
     </div>
   );

@@ -2,6 +2,7 @@
 
 import { revalidatePath, updateTag } from "next/cache";
 import { z } from "zod";
+import { CONFIRMATION_MAX_LENGTH, DEFAULT_CONFIRMATION_TEMPLATE } from "@/business/confirmation-message";
 import { requireAdmin } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { geocodeAddress } from "@/services/geocode";
@@ -114,4 +115,25 @@ export async function saveSettings(raw: z.input<typeof schema>): Promise<ActionR
     };
   }
   return { ok: true, message: "Configuración guardada. Ya se ve en la web pública." };
+}
+
+/** Guarda el mensaje de confirmación del turno. Vacío o igual al original = se vuelve al mensaje original del sistema. */
+export async function saveConfirmationMessage(raw: string): Promise<ActionResult> {
+  await requireAdmin();
+  const text = String(raw ?? "").replace(/\r\n/g, "\n").trim();
+  if (text.length > CONFIRMATION_MAX_LENGTH) return { ok: false, error: `El mensaje es muy largo (máximo ${CONFIRMATION_MAX_LENGTH} caracteres).` };
+  const value = text === "" || text === DEFAULT_CONFIRMATION_TEMPLATE.trim() ? null : text;
+
+  const supabase = await createClient();
+  const { data, error } = await supabase.from("venue_settings").update({ confirmation_message: value }).eq("id", 1).select("id").maybeSingle();
+  if (error) {
+    console.error("[admin/config] mensaje", error.code, error.message);
+    return { ok: false, error: "No se pudo guardar el mensaje." };
+  }
+  if (!data) return { ok: false, error: "No tenés permiso para cambiar el mensaje." };
+  revalidatePath("/admin", "layout");
+  return {
+    ok: true,
+    message: value === null ? "Se restauró el mensaje original." : "Mensaje guardado. Se usa desde ahora en «Enviar confirmación por WhatsApp».",
+  };
 }

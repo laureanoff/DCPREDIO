@@ -128,7 +128,7 @@ export async function getAdminVenue() {
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("venue_settings")
-    .select("price_individual, price_group, max_players")
+    .select("price_individual, price_group, max_players, confirmation_message")
     .eq("id", 1)
     .single();
   if (error || !data) throw new Error(`No se pudo leer la configuración: ${error?.message}`);
@@ -136,7 +136,17 @@ export async function getAdminVenue() {
     priceIndividual: Number(data.price_individual),
     priceGroup: Number(data.price_group),
     maxPlayers: Number(data.max_players),
+    /** Texto guardado del mensaje de confirmación; null = se usa el original. */
+    confirmationTemplate: data.confirmation_message,
   };
+}
+
+/** Mensaje de confirmación guardado en Configuración (null = el original del sistema). */
+export async function getConfirmationTemplate(): Promise<string | null> {
+  const supabase = await createClient();
+  const { data, error } = await supabase.from("venue_settings").select("confirmation_message").eq("id", 1).single();
+  if (error || !data) throw new Error(`No se pudo leer el mensaje de confirmación: ${error?.message}`);
+  return data.confirmation_message;
 }
 
 export type PaymentRow = Tables<"payments">;

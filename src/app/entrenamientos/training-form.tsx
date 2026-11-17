@@ -13,7 +13,7 @@ import { checkEnrollmentStatus, enroll, type EnrollmentLive } from "./actions";
 const input = "h-12 w-full rounded-xl glass-input px-3.5 text-base outline-none transition placeholder:text-muted/70 focus:border-lime focus:ring-2 focus:ring-lime/30";
 const label = "flex flex-col gap-1.5 text-sm font-medium";
 
-export function TrainingForm({ catalog, showPrices }: { catalog: PublicActivity[]; showPrices: boolean }) {
+export function TrainingForm({ catalog, showPrices, availableDays }: { catalog: PublicActivity[]; showPrices: boolean; availableDays: number[] }) {
   const [actId, setActId] = useState(catalog[0]?.id ?? "");
   const act = catalog.find((a) => a.id === actId) ?? catalog[0];
   const [packId, setPackId] = useState<string | null>(null);
@@ -236,7 +236,7 @@ export function TrainingForm({ catalog, showPrices }: { catalog: PublicActivity[
           <h2 id="t-days" className="font-[family-name:var(--font-display)] text-2xl font-bold uppercase">4 · ¿Qué días te quedan cómodos?</h2>
           <p className="-mt-2 text-sm text-muted">Elegí al menos {need} {need === 1 ? "día" : "días"}. Los horarios los confirmamos con vos. <strong key={days.length} className={cn("price-swap inline-block", days.length >= need ? "text-lime-ink" : "text-muted")}>{days.length >= need ? "✓ Listo" : `Elegidos: ${days.length}/${need}`}</strong></p>
           <div className="flex flex-wrap gap-2" role="group" aria-label="Días preferidos">
-            {WEEKDAYS.map((d, i) => {
+            {WEEKDAYS.map((d, i) => ({ d, i })).filter(({ i }) => availableDays.includes(i)).map(({ d, i }) => {
               const on = days.includes(i);
               return (
                 <button key={d} type="button" aria-pressed={on} onClick={() => setDays((s) => (on ? s.filter((x) => x !== i) : [...s, i].sort()))} className={cn("tr-day h-12 min-w-[4.25rem] flex-1 rounded-xl border px-3 text-sm font-semibold sm:min-w-24 sm:flex-none", on ? "border-lime bg-lime text-black" : "glass hover:border-lime/60")}>

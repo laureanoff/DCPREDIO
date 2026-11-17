@@ -3,6 +3,7 @@
 import { after } from "next/server";
 import { z } from "zod";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { parseAvailableDays } from "@/queries/trainings";
 import { notifyStaff } from "@/services/push";
 import { phoneSchema } from "@/validations/booking";
 
@@ -41,6 +42,12 @@ export async function enroll(input: unknown): Promise<EnrollResult> {
   if (Number.isNaN(birth.getTime()) || birth > new Date() || birth.getFullYear() < 1920) return { ok: false, error: "La fecha de nacimiento no es válida." };
 
   const supabase = createAdminClient();
+
+  // Solo se aceptan los días que el predio tiene habilitados hoy (puede haber cambiado desde que se abrió la página).
+  const { data: cfg } = await supabase.from("training_settings").select("available_days").maybeSingle();
+  const allowed = parseAvailableDays(cfg?.available_days);
+  if (v.days.some((d) => !allowed.includes(d))) return { ok: false, error: "Alguno de los días elegidos ya no está disponible. Actualizá la página y elegí de nuevo." };
+
   const { data: enrollmentId, error } = await supabase.rpc("create_training_enrollment", {
     p_pack_id: v.packId,
     p_billing: v.billing,
