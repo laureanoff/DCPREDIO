@@ -264,6 +264,7 @@ const contentSchema = z.object({
   proposals: z.array(proposalSchema).max(8, "Hasta 8 propuestas."),
   showPrices: z.boolean(),
   showSchedule: z.boolean(),
+  askDays: z.boolean(),
   availableDays: z.array(z.number().int().min(0).max(6)).min(1, "Dejá al menos un día disponible para la inscripción.").max(7),
 });
 
@@ -278,13 +279,13 @@ export async function savePageContent(raw: z.input<typeof contentSchema>): Promi
   const availableDays = [...new Set(p.data.availableDays)].sort((a, b) => a - b);
   const { data: packs } = await supabase.from("training_packs").select("days_per_week").eq("is_active", true);
   const maxNeeded = Math.max(0, ...(packs ?? []).map((x) => x.days_per_week));
-  if (availableDays.length < maxNeeded) {
+  if (p.data.askDays && availableDays.length < maxNeeded) {
     return { ok: false, error: `Hay opciones de ${maxNeeded} días por semana: tienen que quedar al menos ${maxNeeded} días disponibles.` };
   }
 
   const { error } = await supabase
     .from("training_settings")
-    .update({ available_days: availableDays, stats: p.data.stats, benefits_title: p.data.benefitsTitle, benefits: p.data.benefits, hero_tagline: p.data.tagline, hero_text: p.data.text, proposals_title: p.data.proposalsTitle, proposals: p.data.proposals, show_prices: p.data.showPrices, show_schedule: p.data.showSchedule, updated_at: new Date().toISOString() })
+    .update({ available_days: availableDays, ask_days: p.data.askDays, stats: p.data.stats, benefits_title: p.data.benefitsTitle, benefits: p.data.benefits, hero_tagline: p.data.tagline, hero_text: p.data.text, proposals_title: p.data.proposalsTitle, proposals: p.data.proposals, show_prices: p.data.showPrices, show_schedule: p.data.showSchedule, updated_at: new Date().toISOString() })
     .eq("id", true);
   if (error) {
     console.error("[entrenamientos] textos", error.code, error.message);

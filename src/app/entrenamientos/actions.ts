@@ -44,9 +44,11 @@ export async function enroll(input: unknown): Promise<EnrollResult> {
   const supabase = createAdminClient();
 
   // Solo se aceptan los días que el predio tiene habilitados hoy (puede haber cambiado desde que se abrió la página).
-  const { data: cfg } = await supabase.from("training_settings").select("available_days").maybeSingle();
+  const { data: cfg } = await supabase.from("training_settings").select("available_days, ask_days").maybeSingle();
   const allowed = parseAvailableDays(cfg?.available_days);
-  if (v.days.some((d) => !allowed.includes(d))) return { ok: false, error: "Alguno de los días elegidos ya no está disponible. Actualizá la página y elegí de nuevo." };
+  // Si el predio no pregunta los días en el formulario, se ignora cualquier día que llegue.
+  const days = (cfg?.ask_days ?? true) ? v.days : [];
+  if (days.some((d) => !allowed.includes(d))) return { ok: false, error: "Alguno de los días elegidos ya no está disponible. Actualizá la página y elegí de nuevo." };
 
   const { data: enrollmentId, error } = await supabase.rpc("create_training_enrollment", {
     p_pack_id: v.packId,
@@ -58,7 +60,7 @@ export async function enroll(input: unknown): Promise<EnrollResult> {
     p_email: v.email || null,
     p_emergency: v.emergency || null,
     p_health: v.health || null,
-    p_days: v.days,
+    p_days: days,
     p_time: v.time || null,
     p_notes: v.notes || null,
   });

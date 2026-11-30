@@ -13,7 +13,7 @@ import { checkEnrollmentStatus, enroll, type EnrollmentLive } from "./actions";
 const input = "h-12 w-full rounded-xl glass-input px-3.5 text-base outline-none transition placeholder:text-muted/70 focus:border-lime focus:ring-2 focus:ring-lime/30";
 const label = "flex flex-col gap-1.5 text-sm font-medium";
 
-export function TrainingForm({ catalog, showPrices, availableDays }: { catalog: PublicActivity[]; showPrices: boolean; availableDays: number[] }) {
+export function TrainingForm({ catalog, showPrices, availableDays, askDays }: { catalog: PublicActivity[]; showPrices: boolean; availableDays: number[]; askDays: boolean }) {
   const [actId, setActId] = useState(catalog[0]?.id ?? "");
   const act = catalog.find((a) => a.id === actId) ?? catalog[0];
   const [packId, setPackId] = useState<string | null>(null);
@@ -39,7 +39,7 @@ export function TrainingForm({ catalog, showPrices, availableDays }: { catalog: 
     e.preventDefault();
     setError(null);
     if (!pack || !effBilling) return setError("Elegí una opción.");
-    if (days.length < need) return setError(`Elegí al menos ${need} ${need === 1 ? "día" : "días"} que te queden cómodos.`);
+    if (askDays && days.length < need) return setError(`Elegí al menos ${need} ${need === 1 ? "día" : "días"} que te queden cómodos.`);
     start(async () => {
       const r = await enroll({
         packId: pack.id,
@@ -51,7 +51,7 @@ export function TrainingForm({ catalog, showPrices, availableDays }: { catalog: 
         email: f.email,
         emergency: f.emergency,
         health: f.health,
-        days,
+        days: askDays ? days : [],
         time: f.time,
         notes: f.notes,
         website: f.website || undefined,
@@ -233,9 +233,10 @@ export function TrainingForm({ catalog, showPrices, availableDays }: { catalog: 
 
       {pack && (
         <section aria-labelledby="t-days" className="flex flex-col gap-4 glass rounded-[2rem] p-5 step-enter scroll-mt-24 sm:p-8">
-          <h2 id="t-days" className="font-[family-name:var(--font-display)] text-2xl font-bold uppercase">4 · ¿Qué días te quedan cómodos?</h2>
-          <p className="-mt-2 text-sm text-muted">Elegí al menos {need} {need === 1 ? "día" : "días"}. Los horarios los confirmamos con vos. <strong key={days.length} className={cn("price-swap inline-block", days.length >= need ? "text-lime-ink" : "text-muted")}>{days.length >= need ? "✓ Listo" : `Elegidos: ${days.length}/${need}`}</strong></p>
-          <div className="flex flex-wrap gap-2" role="group" aria-label="Días preferidos">
+          <h2 id="t-days" className="font-[family-name:var(--font-display)] text-2xl font-bold uppercase">{askDays ? "4 · ¿Qué días te quedan cómodos?" : "4 · Un último paso"}</h2>
+          {!askDays && <p className="-mt-2 text-sm text-muted">Los días y horarios los coordinamos con vos en persona.</p>}
+          {askDays && <p className="-mt-2 text-sm text-muted">Elegí al menos {need} {need === 1 ? "día" : "días"}. Los horarios los confirmamos con vos. <strong key={days.length} className={cn("price-swap inline-block", days.length >= need ? "text-lime-ink" : "text-muted")}>{days.length >= need ? "✓ Listo" : `Elegidos: ${days.length}/${need}`}</strong></p>}
+          {askDays && <div className="flex flex-wrap gap-2" role="group" aria-label="Días preferidos">
             {WEEKDAYS.map((d, i) => ({ d, i })).filter(({ i }) => availableDays.includes(i)).map(({ d, i }) => {
               const on = days.includes(i);
               return (
@@ -244,7 +245,7 @@ export function TrainingForm({ catalog, showPrices, availableDays }: { catalog: 
                 </button>
               );
             })}
-          </div>
+          </div>}
           <label className={label}>Franja horaria que preferís <span className="font-normal text-muted">(opcional)</span><input className={input} value={f.time} onChange={set("time")} maxLength={200} placeholder="Ej. a la tarde, después de las 18" /></label>
           <label className={label}>Comentarios <span className="font-normal text-muted">(opcional)</span><textarea className={cn(input, "h-24 resize-none py-3")} value={f.notes} onChange={set("notes")} maxLength={500} /></label>
 
@@ -256,7 +257,7 @@ export function TrainingForm({ catalog, showPrices, availableDays }: { catalog: 
 
           {error && <p role="alert" className="rounded-xl border border-danger/40 bg-danger/10 px-4 py-3 text-sm text-danger">{error}</p>}
 
-          <div data-ready={days.length >= need} className="tr-bar glass glass-lime flex flex-wrap items-center gap-4 rounded-2xl p-4">
+          <div data-ready={!askDays || days.length >= need} className="tr-bar glass glass-lime flex flex-wrap items-center gap-4 rounded-2xl p-4">
             <p className="min-w-0 flex-1 text-sm">
               <strong>{act.name} · {pack.name}</strong>
               <span key={`${effBilling}-${price}`} className="price-swap block text-muted">{showPrices && price !== undefined && effBilling ? `${formatMoney(price)} ${BILLING_SUFFIX[effBilling]}` : "Precio: lo coordinamos por WhatsApp"}</span>
