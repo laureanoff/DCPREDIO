@@ -5,7 +5,7 @@ import Link from "next/link";
 import { connection } from "next/server";
 import { getStaff, requireStaff } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
-import { EnrollmentList, type EnrollmentRow } from "./enrollment-list";
+import { EnrollmentList, type EnrollmentRow, type PackOption } from "./enrollment-list";
 import { GalleryList } from "../galeria/gallery-list";
 import { GalleryUploader } from "../galeria/uploader";
 import { TestimonialsManager, type TestimonialRow } from "./testimonials";
@@ -52,7 +52,7 @@ async function Content({ searchParams }: { searchParams: Promise<{ estado?: stri
     (() => {
       let q = supabase
         .from("training_enrollments")
-        .select("id, activity_name, pack_name, days_per_week, billing, price, preferred_days, preferred_time, notes, status, start_date, staff_notes, created_at, training_students(full_name, birth_date, guardian_name, phone, email, emergency_contact, health_notes)")
+        .select("id, pack_id, activity_name, pack_name, days_per_week, billing, price, preferred_days, preferred_time, notes, status, start_date, staff_notes, created_at, training_students(full_name, birth_date, guardian_name, phone, email, emergency_contact, health_notes)")
         .order("created_at", { ascending: false })
         .limit(300);
       if (filter !== "all") q = q.eq("status", filter);
@@ -71,6 +71,7 @@ async function Content({ searchParams }: { searchParams: Promise<{ estado?: stri
     const s = Array.isArray(e.training_students) ? e.training_students[0] : e.training_students;
     return {
       id: e.id,
+      packId: e.pack_id,
       activity: e.activity_name,
       pack: e.pack_name,
       daysPerWeek: e.days_per_week,
@@ -135,6 +136,10 @@ async function Content({ searchParams }: { searchParams: Promise<{ estado?: stri
   }
   const testimonials: TestimonialRow[] = (tesRes.data ?? []).map((t) => ({ id: t.id, author: t.author, detail: t.detail ?? "", body: t.body, rating: t.rating, isActive: t.is_active, placement: t.placement === "courts" ? "courts" : "trainings", fromPublic: t.source === "public" }));
   const pendingReviews = testimonials.filter((t) => t.fromPublic && !t.isActive).length;
+  // Opciones para cambiar la actividad de una inscripción (solo las ve el administrador).
+  const actName = new Map((actRes.data ?? []).map((a) => [a.id, a.name]));
+  const packOptions: PackOption[] = (packRes.data ?? []).map((k) => ({ id: k.id, label: `${actName.get(k.activity_id) ?? "Actividad"} · ${k.name} (${k.days_per_week} ${k.days_per_week === 1 ? "día" : "días"}/sem)${k.is_active ? "" : " · inactiva"}` }));
+
   const activities: ActivityRow[] = (actRes.data ?? []).map((a) => ({
     id: a.id, name: a.name, description: a.description ?? "", location: a.location ?? "", isActive: a.is_active,
     packs: (packRes.data ?? []).filter((p) => p.activity_id === a.id).map((p) => ({
@@ -198,7 +203,7 @@ async function Content({ searchParams }: { searchParams: Promise<{ estado?: stri
         ))}
       </nav>
 
-      <EnrollmentList rows={enrollments} isAdmin={isAdmin} />
+      <EnrollmentList rows={enrollments} isAdmin={isAdmin} packs={packOptions} />
       </>)}
     </div>
   );

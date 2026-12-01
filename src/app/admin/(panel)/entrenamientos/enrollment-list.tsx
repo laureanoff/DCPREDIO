@@ -6,15 +6,104 @@ import { Phone } from "lucide-react";
 import { cn, formatMoney } from "@/lib/utils";
 import { ageFrom, BILLING_LABEL, ENROLLMENT_STATUS, WEEKDAYS, type Billing } from "@/lib/training";
 import { whatsappLink } from "@/business/confirmation-message";
-import { addTrainingPayment, deleteEnrollment, saveEnrollmentNotes, setEnrollmentStatus, voidTrainingPayment } from "./actions";
+import { addTrainingPayment, deleteEnrollment, saveEnrollmentNotes, setEnrollmentStatus, updateEnrollmentDetails, voidTrainingPayment } from "./actions";
 
 export type EnrollmentRow = {
-  id: string; activity: string; pack: string; daysPerWeek: number; billing: string; price: number; preferredDays: number[]; preferredTime: string; notes: string;
+  id: string; packId: string | null; activity: string; pack: string; daysPerWeek: number; billing: string; price: number; preferredDays: number[]; preferredTime: string; notes: string;
   status: string; startDate: string | null; staffNotes: string; createdAt: string;
   student: string; birthDate: string | null; guardian: string; phone: string; email: string; emergency: string; health: string;
   payments: PaymentItem[];
 };
+export type PackOption = { id: string; label: string };
 export type PaymentItem = { id: string; amount: number; method: string; concept: string; paidAt: string; voided: boolean; voidReason: string };
+
+const inp = "h-11 w-full min-w-0 rounded-xl border border-border bg-surface-2 px-3 text-base font-normal outline-none focus:border-lime";
+const lbl = "flex flex-col gap-1 text-sm font-medium";
+
+/** Corrección de los datos del alumno y de la inscripción. */
+function EditForm({ r, packs, isAdmin, onClose }: { r: EnrollmentRow; packs: PackOption[]; isAdmin: boolean; onClose: () => void }) {
+  const router = useRouter();
+  const [pending, start] = useTransition();
+  const [msg, setMsg] = useState<string | null>(null);
+  const [days, setDays] = useState<number[]>(r.preferredDays);
+  const [f, setF] = useState({
+    student: r.student, birth: r.birthDate ?? "", guardian: r.guardian, phone: r.phone, email: r.email, emergency: r.emergency, health: r.health,
+    time: r.preferredTime, notes: r.notes, start: r.startDate ?? "", packId: r.packId ?? "", billing: r.billing, price: String(r.price),
+  });
+  const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => setF((s) => ({ ...s, [k]: e.target.value }));
+
+  function save(e: React.FormEvent) {
+    e.preventDefault();
+    setMsg(null);
+    start(async () => {
+      const x = await updateEnrollmentDetails(r.id, {
+        studentName: f.student, birthDate: f.birth, guardianName: f.guardian, phone: f.phone, email: f.email, emergency: f.emergency, health: f.health,
+        preferredDays: days, preferredTime: f.time, notes: f.notes, startDate: f.start,
+        ...(isAdmin ? { packId: f.packId || undefined, billing: f.billing as Billing, price: Number(f.price.replace(",", ".")) } : {}),
+      });
+      if (x.ok) { router.refresh(); onClose(); } else setMsg(x.error);
+    });
+  }
+
+  return (
+    <form onSubmit={save} className="flex flex-col gap-3 rounded-xl border border-lime/40 bg-surface-2/40 p-3">
+      <h3 className="font-semibold">Editar datos</h3>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <label className={lbl}>Alumno<input className={inp} value={f.student} onChange={set("student")} maxLength={100} required /></label>
+        <label className={lbl}>Responsable<input className={inp} value={f.guardian} onChange={set("guardian")} maxLength={100} required /></label>
+        <label className={lbl}>Teléfono<input className={inp} type="tel" inputMode="tel" value={f.phone} onChange={set("phone")} required /></label>
+        <label className={lbl}>Email <span className="font-normal text-muted">(opcional)</span><input className={inp} type="email" value={f.email} onChange={set("email")} maxLength={150} /></label>
+        <label className={lbl}>Fecha de nacimiento<input className={inp} type="date" value={f.birth} onChange={set("birth")} /></label>
+        <label className={lbl}>Contacto de emergencia <span className="font-normal text-muted">(nombre y teléfono)</span><input className={inp} value={f.emergency} onChange={set("emergency")} maxLength={200} /></label>
+      </div>
+      <label className={lbl}>Salud o lesiones<textarea className={cn(inp, "h-20 resize-none py-2")} value={f.health} onChange={set("health")} maxLength={500} /></label>
+
+      <fieldset className="flex flex-col gap-2">
+        <legend className="mb-1 text-sm font-medium">Días preferidos</legend>
+        <div className="flex flex-wrap gap-2" role="group" aria-label="Días preferidos">
+          {WEEKDAYS.map((d, i) => {
+            const on = days.includes(i);
+            return (
+              <button key={d} type="button" aria-pressed={on} onClick={() => setDays((s) => (on ? s.filter((x) => x !== i) : [...s, i].sort((a, b) => a - b)))} className={cn("h-10 min-w-20 rounded-xl border px-3 text-sm font-semibold transition", on ? "border-lime bg-lime text-black" : "border-border text-muted hover:border-lime")}>
+                {d}
+              </button>
+            );
+          })}
+        </div>
+      </fieldset>
+
+      <div className="grid gap-3 sm:grid-cols-2">
+        <label className={lbl}>Franja horaria<input className={inp} value={f.time} onChange={set("time")} maxLength={200} placeholder="Ej. a la tarde, después de las 18" /></label>
+        <label className={lbl}>Fecha de inicio<input className={inp} type="date" value={f.start} onChange={set("start")} /></label>
+      </div>
+      <label className={lbl}>Comentarios de la familia<textarea className={cn(inp, "h-20 resize-none py-2")} value={f.notes} onChange={set("notes")} maxLength={500} /></label>
+
+      {isAdmin && (
+        <div className="grid gap-3 sm:grid-cols-3">
+          <label className={cn(lbl, "sm:col-span-3")}>Actividad y opción
+            <select className={inp} value={f.packId} onChange={set("packId")}>
+              {!r.packId && <option value="">{r.activity} · {r.pack} (la actual)</option>}
+              {packs.map((k) => <option key={k.id} value={k.id}>{k.label}</option>)}
+            </select>
+          </label>
+          <label className={lbl}>Modalidad de cobro
+            <select className={inp} value={f.billing} onChange={set("billing")}>
+              {(Object.keys(BILLING_LABEL) as Billing[]).map((b) => <option key={b} value={b}>{BILLING_LABEL[b]}</option>)}
+            </select>
+          </label>
+          <label className={lbl}>Precio (pesos)<input className={inp} inputMode="decimal" value={f.price} onChange={set("price")} required /></label>
+          <p className="self-end text-xs text-muted">Si cambiás la opción, el precio no se modifica solo: ajustalo si hace falta.</p>
+        </div>
+      )}
+
+      {msg && <p role="alert" className="text-sm text-danger">{msg}</p>}
+      <div className="flex flex-wrap gap-2">
+        <button type="submit" disabled={pending} className="h-11 rounded-xl bg-lime px-5 text-sm font-semibold text-black disabled:opacity-60">{pending ? "Guardando…" : "Guardar cambios"}</button>
+        <button type="button" disabled={pending} onClick={onClose} className="h-11 rounded-xl border border-border px-4 text-sm font-medium transition hover:border-lime disabled:opacity-60">Cancelar</button>
+      </div>
+    </form>
+  );
+}
 
 const METHOD: Record<string, string> = { cash: "Efectivo", transfer: "Transferencia", other: "Otro" };
 
@@ -80,10 +169,11 @@ const TONE: Record<string, string> = {
   cancelled: "border-danger/40 bg-danger/10 text-danger",
 };
 
-function Card({ r, isAdmin }: { r: EnrollmentRow; isAdmin: boolean }) {
+function Card({ r, isAdmin, packs }: { r: EnrollmentRow; isAdmin: boolean; packs: PackOption[] }) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [open, setOpen] = useState(r.status === "pending");
+  const [editing, setEditing] = useState(false);
   const [note, setNote] = useState(r.staffNotes);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const age = ageFrom(r.birthDate);
@@ -112,6 +202,7 @@ function Card({ r, isAdmin }: { r: EnrollmentRow; isAdmin: boolean }) {
 
       {open && (
         <div className="mt-4 flex flex-col gap-3 border-t border-border pt-4 text-sm">
+          {editing ? <EditForm r={r} packs={packs} isAdmin={isAdmin} onClose={() => setEditing(false)} /> : <>
           <dl className="grid gap-x-6 gap-y-2 sm:grid-cols-2">
             {r.guardian && r.guardian !== r.student && <Info k="Responsable" v={r.guardian} />}
             <Info k="Teléfono" v={r.phone} />
@@ -125,6 +216,7 @@ function Card({ r, isAdmin }: { r: EnrollmentRow; isAdmin: boolean }) {
           </dl>
           {r.health && <p className="rounded-xl border border-warning/40 bg-warning/10 px-3 py-2"><strong>Salud:</strong> {r.health}</p>}
           {r.notes && <p className="rounded-xl bg-surface-2 px-3 py-2"><strong>Comentarios de la familia:</strong> {r.notes}</p>}
+          </>}
 
           {r.status !== "cancelled" && <Payments r={r} />}
 
@@ -136,6 +228,7 @@ function Card({ r, isAdmin }: { r: EnrollmentRow; isAdmin: boolean }) {
           )}
 
           <div className="flex flex-wrap items-center gap-2">
+            {!editing && <button type="button" disabled={pending} onClick={() => setEditing(true)} className={cn(btn, "border border-border hover:border-lime")}>Editar datos</button>}
             {wa && <a href={wa} target="_blank" rel="noopener noreferrer" className={cn(btn, "inline-flex items-center gap-1.5 bg-lime leading-10 text-black hover:brightness-110")}><Phone size={15} aria-hidden /> WhatsApp</a>}
             {r.status === "pending" && <button type="button" disabled={pending} onClick={() => run(() => setEnrollmentStatus(r.id, "active"))} className={cn(btn, "border border-lime text-lime-ink hover:bg-lime/15")}>Aceptar</button>}
             {r.status === "active" && <button type="button" disabled={pending} onClick={() => run(() => setEnrollmentStatus(r.id, "paused"))} className={cn(btn, "border border-border hover:border-lime")}>Pausar</button>}
@@ -165,9 +258,9 @@ function Info({ k, v }: { k: string; v: string }) {
   );
 }
 
-export function EnrollmentList({ rows, isAdmin }: { rows: EnrollmentRow[]; isAdmin: boolean }) {
+export function EnrollmentList({ rows, isAdmin, packs }: { rows: EnrollmentRow[]; isAdmin: boolean; packs: PackOption[] }) {
   if (rows.length === 0) {
     return <p className="rounded-2xl border border-dashed border-border px-4 py-10 text-center text-muted">No hay inscripciones en esta sección.</p>;
   }
-  return <ul className="flex flex-col gap-3">{rows.map((r) => <Card key={r.id} r={r} isAdmin={isAdmin} />)}</ul>;
+  return <ul className="flex flex-col gap-3">{rows.map((r) => <Card key={r.id} r={r} isAdmin={isAdmin} packs={packs} />)}</ul>;
 }
