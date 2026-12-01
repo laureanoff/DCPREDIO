@@ -276,7 +276,11 @@ export type Database = {
           activity_name: string; billing: string; days_per_week: number; id?: string; notes?: string | null; pack_id?: string | null; pack_name: string;
           preferred_days?: number[]; preferred_time?: string | null; price: number; staff_notes?: string | null; start_date?: string | null; status?: string; student_id: string;
         };
-        Update: { notes?: string | null; staff_notes?: string | null; start_date?: string | null; status?: string };
+        Update: {
+          notes?: string | null; staff_notes?: string | null; start_date?: string | null; status?: string;
+          preferred_days?: number[]; preferred_time?: string | null; billing?: string; price?: number;
+          pack_id?: string | null; activity_name?: string; pack_name?: string; days_per_week?: number;
+        };
         Relationships: [{ foreignKeyName: "training_enrollments_student_id_fkey"; columns: ["student_id"]; isOneToOne: false; referencedRelation: "training_students"; referencedColumns: ["id"] }];
       };
       waitlist_entries: {
